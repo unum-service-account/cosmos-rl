@@ -388,9 +388,41 @@ def clear_weight_name(name: str) -> str:
     return name.replace("._orig_mod", "").replace("._checkpoint_wrapped_module", "")
 
 
+def _is_within_directory(directory: str, target: str) -> bool:
+    abs_directory = os.path.abspath(directory)
+    abs_target = os.path.abspath(target)
+    return os.path.commonpath([abs_directory, abs_target]) == abs_directory
+
+
 def _extract_tgz_file(tgz_file, output_dir):
+    abs_output_dir = os.path.abspath(output_dir)
     with tarfile.open(tgz_file, "r:gz") as tar:
-        tar.extractall(path=output_dir)
+        safe_members = []
+        for member in tar.getmembers():
+            member_path = os.path.join(abs_output_dir, member.name)
+            if not _is_within_directory(abs_output_dir, member_path):
+                raise RuntimeError(
+                    f"Blocked path traversal attempt via tar member: {member.name}"
+                )
+
+            if member.issym():
+                link_target = os.path.join(
+                    os.path.dirname(member_path), member.linkname
+                )
+                if not _is_within_directory(abs_output_dir, link_target):
+                    raise RuntimeError(
+                        f"Blocked symlink escaping extraction dir: {member.name}"
+                    )
+            elif member.islnk():
+                link_target = os.path.join(abs_output_dir, member.linkname)
+                if not _is_within_directory(abs_output_dir, link_target):
+                    raise RuntimeError(
+                        f"Blocked hardlink escaping extraction dir: {member.name}"
+                    )
+
+            safe_members.append(member)
+
+        tar.extractall(path=abs_output_dir, members=safe_members)
 
 
 def basename_from_modelpath(path: str) -> str:
