@@ -24,6 +24,7 @@ import os
 import shutil
 import re
 import argparse
+import shlex
 from argparse import REMAINDER
 from typing import List, Dict, Optional, Any, Callable
 import toml
@@ -224,8 +225,9 @@ def launch_processes(
 
             # Launch process and capture output
             logger.info(f"Launching process with command: {cmd}")
+            cmd_args = cmd if isinstance(cmd, list) else shlex.split(cmd)
             process = subprocess.Popen(
-                cmd, shell=True, stdout=cout, stderr=cerr, env=env
+                cmd_args, shell=False, stdout=cout, stderr=cerr, env=env
             )
             processes.append(process)
             if ofile is not None:
