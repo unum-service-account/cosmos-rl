@@ -130,6 +130,7 @@ class ControllerDataFetcher(DataFetcherBase):
         super().load_dataset()
 
         remain_samples_num = 0
+        pin_memory = torch.cuda.is_available()
         if self.is_rl:
             self.rollout_batch_size = (
                 self.config.train.train_policy.dataloader_batch_size
@@ -266,6 +267,7 @@ class ControllerDataFetcher(DataFetcherBase):
                     prefetch_factor=self.config.train.train_policy.dataloader_prefetch_factor,
                     collate_fn=RLPayload.collate_fn,
                     batch_sampler=self.batch_sampler,
+                    pin_memory=pin_memory,
                 )
             else:
                 self.train_dataloader = DataLoader(
@@ -276,6 +278,7 @@ class ControllerDataFetcher(DataFetcherBase):
                     prefetch_factor=self.config.train.train_policy.dataloader_prefetch_factor,
                     collate_fn=RLPayload.collate_fn,
                     sampler=train_sampler,
+                    pin_memory=pin_memory,
                 )
             self.train_dataloader_iter = iter(self.train_dataloader)
 
@@ -334,6 +337,7 @@ class ControllerDataFetcher(DataFetcherBase):
                             prefetch_factor=self.config.train.train_policy.dataloader_prefetch_factor,
                             collate_fn=RLPayload.collate_fn,
                             batch_sampler=self.val_batch_sampler,
+                            pin_memory=pin_memory,
                         )
                 else:
                     self.val_dataloader = DataLoader(
@@ -344,6 +348,7 @@ class ControllerDataFetcher(DataFetcherBase):
                         prefetch_factor=self.config.train.train_policy.dataloader_prefetch_factor,
                         collate_fn=RLPayload.collate_fn,
                         sampler=self.val_sampler,
+                        pin_memory=pin_memory,
                     )
             else:
                 self.val_dataset = None
