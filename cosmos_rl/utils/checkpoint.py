@@ -139,25 +139,60 @@ class CheckpointMananger:
 
     @staticmethod
     def get_rng_state():
+        numpy_state = np.random.get_state()
+        python_state = random.getstate()
         return {
             "torch": torch.get_rng_state(),
             "cuda": torch.cuda.get_rng_state(),
-            "numpy": np.random.get_state(),
-            "python": random.getstate(),
+            "numpy": (
+                numpy_state[0],
+                numpy_state[1].tolist(),
+                numpy_state[2],
+                numpy_state[3],
+                numpy_state[4],
+            ),
+            "python": (
+                python_state[0],
+                list(python_state[1]),
+                python_state[2],
+            ),
         }
 
     @staticmethod
     def set_rng_state(rng_state):
         torch.set_rng_state(rng_state["torch"])
         torch.cuda.set_rng_state(rng_state["cuda"])
-        np.random.set_state(rng_state["numpy"])
-        random.setstate(rng_state["python"])
+
+        numpy_state = rng_state["numpy"]
+        numpy_keys = numpy_state[1]
+        if not isinstance(numpy_keys, np.ndarray):
+            numpy_keys = np.array(numpy_keys, dtype=np.uint32)
+        reconstructed_numpy_state = (
+            numpy_state[0],
+            numpy_keys,
+            numpy_state[2],
+            numpy_state[3],
+            numpy_state[4],
+        )
+
+        python_state = rng_state["python"]
+        python_internal_state = python_state[1]
+        if isinstance(python_internal_state, list):
+            python_internal_state = tuple(python_internal_state)
+        reconstructed_python_state = (
+            python_state[0],
+            python_internal_state,
+            python_state[2],
+        )
+
+        np.random.set_state(reconstructed_numpy_state)
+        random.setstate(reconstructed_python_state)
 
     @staticmethod
     def load_extra_info(extra_info_path: str):
         if os.path.exists(extra_info_path):
             with open(extra_info_path, "rb") as f:
-                extra_info = torch.load(f, weights_only=False)
+                extra_info = torch.load(f, weights_only=True)
             return extra_info
         else:
             logger.warning(f"Extra info file {extra_info_path} does not exist.")
@@ -346,12 +381,12 @@ class CheckpointMananger:
                         scheduler = scheduler(training_steps=extra_vars["total_steps"])
                         outputs.append(scheduler)
 
-                    model.load_state_dict(torch.load(model_path, weights_only=False))
+                    model.load_state_dict(torch.load(model_path, weights_only=True))
                     optimizer.load_state_dict(
-                        torch.load(optimizer_path, weights_only=False)
+                        torch.load(optimizer_path, weights_only=True)
                     )
                     scheduler.load_state_dict(
-                        torch.load(scheduler_path, weights_only=False)
+                        torch.load(scheduler_path, weights_only=True)
                     )
                     logger.info(
                         f"[Policy] Checkpoint loaded successfully from {base_path}."
