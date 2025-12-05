@@ -14,26 +14,42 @@
 # limitations under the License.
 
 import os
+import tempfile
 import time
 import unittest
+
+import torch
 
 from cosmos_rl.utils.cache import DiskCache
 
 
 class TestDiskCache(unittest.TestCase):
     def test_disk_cache(self):
-        cache_dir = "/tmp/test_cache"
-
+        cache_dir = tempfile.mkdtemp()
         cache = DiskCache(cache_dir)
         cache.set(0, "test")
-        # wait for the cache to be saved
         time.sleep(1)
-
         assert cache.get(0) == "test"
 
-        # test clean
         cache.clear()
         assert not os.path.exists(cache_dir)
+
+    def test_disk_cache_supports_tensors(self):
+        cache_dir = tempfile.mkdtemp()
+        cache = DiskCache(cache_dir)
+        tensor_payload = {
+            "token_ids": torch.tensor([[1, 2], [3, 4]], dtype=torch.int64),
+            "label_ids": [1, 2, 3],
+        }
+        cache.set(5, tensor_payload)
+        time.sleep(1)
+
+        restored = cache.get(5)
+        assert isinstance(restored["token_ids"], torch.Tensor)
+        assert torch.equal(restored["token_ids"], tensor_payload["token_ids"])
+        assert restored["label_ids"] == tensor_payload["label_ids"]
+
+        cache.clear()
 
 
 if __name__ == "__main__":
